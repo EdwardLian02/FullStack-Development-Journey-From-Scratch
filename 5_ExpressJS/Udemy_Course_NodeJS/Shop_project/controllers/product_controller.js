@@ -3,17 +3,17 @@ const Product = require('../models/product_model');
 const { products } = require('../routes/admin');
 const rootDir = require('../util/path')
 
-const getIndexPage = (req, res) =>{
+const getIndexPage = (req, res) => {
     res.render('shop/index');
 }
- 
+
 const getAddProductPage = (req, res) => {
-    res.render('admin/add-product', {pageTitle: 'Add Product'})
+    res.render('admin/add-product', { pageTitle: 'Add Product' })
 }
 
 
-const addProduct = async (req,res,next) => {
-    const product = new Product(req.body.title,req.body.description, req.body.price, req.body.imageUrl)
+const addProduct = async (req, res, next) => {
+    const product = new Product(req.body.title, req.body.description, req.body.price, req.body.imageUrl)
     try {
         await product.save()
         res.redirect('/')
@@ -22,13 +22,19 @@ const addProduct = async (req,res,next) => {
     }
 }
 
-const getAllProductShopPage = async (req,res) => {
-    const products = await Product.fetchAll();
-     res.render('shop/product-list', {products: products, pageTitle: 'My Shop'})
+const getAllProductShopPage = async (req, res) => {
+    Product.fetchAll()
+        .then(([rows, fieldData]) => {
+            res.render('shop/product-list', { products: rows, pageTitle: 'My Shop' })
+        })
+        .catch(err => {
+            console.log(err);
+            return null;
+        })
 }
-const getAllProductAdminPage = async (req,res) => {
-      const products = await Product.fetchAll();
-     res.render('admin/products', {products: products, pageTitle: "Admin Products Page"})
+const getAllProductAdminPage = async (req, res) => {
+    const products = await Product.fetchAll();
+    res.render('admin/products', { products: products, pageTitle: "Admin Products Page" })
 }
 
 const getEditProductPage = async (req, res, next) => {
@@ -37,7 +43,7 @@ const getEditProductPage = async (req, res, next) => {
     // unknown id -> fall through to the 404 middleware
     if (!product) return next();
 
-    res.render('admin/edit-product', {product: product, pageTitle: 'Edit Product'})
+    res.render('admin/edit-product', { product: product, pageTitle: 'Edit Product' })
 }
 
 const editProduct = async (req, res, next) => {
@@ -71,7 +77,7 @@ const getProductDetail = async (req, res, next) => {
     // unknown id > fall through to the 404 middleware
     if (!product) return next()
 
-    res.render('shop/product-detail', {product: product, pageTitle: product.title})
+    res.render('shop/product-detail', { product: product, pageTitle: product.title })
 }
 
 

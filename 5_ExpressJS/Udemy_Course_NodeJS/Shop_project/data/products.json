@@ -1,1 +1,23 @@
-[{"title":"product 1 edited","description":"Hi there ","price":"121","imageUrl":"https:/32423423","id":"d96115fb-0a04-47ee-a0b0-f07d05ea7abd"},{"title":"Product 3","description":"hi p3","price":"2","imageUrl":"https:","id":"3b2f7d67-fc0a-4415-9486-881627474fc1"},{"id":"228febc5-c981-4843-a2a5-cc6d676089a7","title":"Product 2","description":"hi there this is testing product 2","price":"12","imageUrl":"https://32423"}]
+[
+    {
+        "title": "product 1 edited",
+        "description": "Hi there ",
+        "price": "121",
+        "imageUrl": "https:/32423423",
+        "id": "d96115fb-0a04-47ee-a0b0-f07d05ea7abd"
+    },
+    {
+        "title": "Product 3",
+        "description": "hi p3",
+        "price": "2",
+        "imageUrl": "https:",
+        "id": "3b2f7d67-fc0a-4415-9486-881627474fc1"
+    },
+    {
+        "id": "228febc5-c981-4843-a2a5-cc6d676089a7",
+        "title": "Product 2",
+        "description": "hi there this is testing product 2",
+        "price": "12",
+        "imageUrl": "https://32423"
+    }
+]

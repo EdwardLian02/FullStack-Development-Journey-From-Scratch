@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path')
 const rootDir = require('../util/path');
+const db = require('../util/database')
 
 const productsFilePath = path.join(rootDir, 'data', 'products.json');
 
@@ -52,12 +53,7 @@ module.exports = class Product {
     }
 
     static async fetchAll() {
-        try {
-            return await getProductsFromFile();
-        } catch (err) {
-            console.log(err);
-            return [];
-        }
+        return db.execute('Select * from product')
     }
 
     static async fetchById(id) {

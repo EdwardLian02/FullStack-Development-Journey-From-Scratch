@@ -1,12 +1,17 @@
 //import section
 const express = require('express')
 const path = require('path')
+const db = require('./util/database')
 const rootDir = require('./util/path')
 const adminRoutes = require('./routes/admin')
 const shopRoutes = require('./routes/shop')
 const { getPageNotFoundPage } = require('./controllers/404_controller')
 
 const app = express();
+
+
+
+
 
 //Middleware section
 app.use(express.json())
