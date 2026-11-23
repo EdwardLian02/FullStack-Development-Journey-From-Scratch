@@ -1,8 +1,8 @@
- const Sequelize = require('sequelize');
+ const { Sequelize } = require('sequelize');
 
  const sequelize = new Sequelize('shop_db', 'root', 'sa', {
-    host: 'localhost', 
-    dialect: 'mysql', 
+    host: 'localhost',
+    dialect: 'mysql',
 
  })
 
