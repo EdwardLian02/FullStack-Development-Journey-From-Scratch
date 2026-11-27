@@ -3,7 +3,6 @@
  const sequelize = new Sequelize('shop_db', 'root', 'sa', {
     host: 'localhost',
     dialect: 'mysql',
-
  })
 
  module.exports = sequelize;

@@ -11,15 +11,19 @@ const getIndexPage = (req, res) => {
 }
 
 const getAddProductPage = (req, res) => {
+    console.log(req.user)
     res.render('admin/add-product', { pageTitle: 'Add Product' })
 }
 
 const addProduct = async (req, res) => {
     const { title, description, price, imageUrl } = req.body;
 
+    console.log(req.user)
     // Sequelize ValidationError (allowNull, bad price...) is turned into a 400 by the error middleware
-    await Product.create({ title, description, price, imageUrl })
+    await req.user.createProduct({ title, description, price, imageUrl })
+    
     res.redirect('/admin/products')
+
 }
 
 const getAllProductShopPage = async (req, res) => {
@@ -33,19 +37,19 @@ const getAllProductAdminPage = async (req, res) => {
 }
 
 const getEditProductPage = async (req, res, next) => {
-    const product = await Product.findByPk(req.params.productId, { raw: true })
+    const productsData = await req.user.getProducts({where: {id: req.params.productId}})
+    // const product = await Product.findByPk(req.params.productId)
+    if(!productsData) next()
 
-    // unknown id > 404 instead of rendering the form with an empty product
-    if (!product) return next()
+const product = productsData[0].dataValues
 
     res.render('admin/edit-product', { product, pageTitle: 'Edit Product' })
 }
-
+ 
 const editProduct = async (req, res, next) => {
     // the form sends the id as a hidden field named "productId"
     const { productId, title, description, price, imageUrl } = req.body;
-
-    // findByPk + save() runs model validation; Model.update() would too, but this also tells us if the row exists
+    
     const product = await Product.findByPk(productId)
     if (!product) return next()
 

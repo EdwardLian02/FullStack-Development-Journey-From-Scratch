@@ -4,7 +4,7 @@
     const list = typeof orders !== 'undefined' ? orders : [];
     const statuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
     const label = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-    const orderTotal = (o) => o.total != null ? o.total : (o.items || []).reduce((sum, i) => sum + Number(i.price) * i.qty, 0);
+    const orderTotal = (o) => o.total != null ? o.total : (o.OrderItems || []).reduce((sum, i) => sum + Number(i.price) * i.qty, 0);
     const fmtDate = (d) => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     const openCount = list.filter((o) => o.status === 'pending' || o.status === 'processing').length;
 %>
@@ -30,10 +30,10 @@
                         <summary>
                             <span class="order__id num">#<%= order.id %></span>
                             <span class="order__who">
-                                <%= order.customer && order.customer.name ? order.customer.name : 'Guest' %>
-                                <% if (order.customer && order.customer.email) { %><span><%= order.customer.email %></span><% } %>
+                                <%= order.customerName || 'Guest' %>
+                                <% if (order.customerEmail) { %><span><%= order.customerEmail %></span><% } %>
                             </span>
-                            <span class="order__date"><%= fmtDate(order.date) %></span>
+                            <span class="order__date"><%= fmtDate(order.createdAt) %></span>
                             <span class="order__total price"><%= money(orderTotal(order)) %></span>
                             <span class="status status--<%= order.status %>"><%= label(order.status) %></span>
                             <span class="order__chev" aria-hidden="true"></span>
@@ -43,7 +43,7 @@
                             <div>
                                 <h3>Items</h3>
                                 <ul class="order__items">
-                                    <% for (const item of (order.items || [])) { %>
+                                    <% for (const item of (order.OrderItems || [])) { %>
                                         <li>
                                             <span><%= item.title %> <span class="num" style="color: var(--muted);">&times; <%= item.qty %></span></span>
                                             <span class="price"><%= money(Number(item.price) * item.qty) %></span>
@@ -54,11 +54,11 @@
 
                             <div>
                                 <h3>Ship to</h3>
-                                <% if (order.shipping) { %>
+                                <% if (order.shippingAddress) { %>
                                     <address class="order__address">
-                                        <%= order.shipping.address %><br>
-                                        <%= order.shipping.postalCode %> <%= order.shipping.city %><br>
-                                        <%= order.shipping.country %>
+                                        <%= order.shippingAddress %><br>
+                                        <%= order.shippingPostalCode %> <%= order.shippingCity %><br>
+                                        <%= order.shippingCountry %>
                                     </address>
                                 <% } else { %>
                                     <p class="order__address">No address on file.</p>
