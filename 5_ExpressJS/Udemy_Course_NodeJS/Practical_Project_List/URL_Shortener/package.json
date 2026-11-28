@@ -1,0 +1,20 @@
+{
+  "name": "url_shortener",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "YeXing_",
+  "type": "commonjs",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node app.js"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  },
+  "dependencies": {
+    "ejs": "^7.0.2",
+    "express": "^5.3.0"
+  }
+}
