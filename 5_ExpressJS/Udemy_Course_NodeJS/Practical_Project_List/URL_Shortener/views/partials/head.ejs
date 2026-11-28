@@ -1,0 +1,18 @@
+<%#
+  Opens <html>, <head> and <body>. Closed by partials/footer.ejs.
+  Props: title (string, optional), bodyClass (string, optional)
+%><!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= locals.title ? title + ' – cut' : 'cut – short links with stats' %></title>
+  <meta name="description" content="Turn a long link into a short one and see how many people click it.">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F1A30'/%3E%3Crect x='6' y='19' width='20' height='6' fill='%23FFE14D'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Martian+Mono:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body class="<%= locals.bodyClass || '' %>">

@@ -1,0 +1,62 @@
+<%#
+  Any error or notice page: 404 unknown link, 410 expired link, 429 rate limited, 400 / 500 fallbacks.
+
+  Locals:
+    status       number     HTTP status, shown as the big numeral (default 404)
+    code         string     the short code that was requested (optional, used in the 404 / 410 copy)
+    heading      string     overrides the default heading for this status (optional)
+    message      string     overrides the default explanation (optional)
+    retryAfter   number     seconds, 429 only: shows a live countdown that matches the Retry-After header
+%><%
+  const status = Number(locals.status) || 404;
+  const code = locals.code || '';
+  const copy = {
+    404: {
+      heading: 'That link does not go anywhere.',
+      message: code
+        ? 'There is no short link with the code “' + code + '”. Codes are case-sensitive, so check the capital letters.'
+        : 'There is no short link at this address. Check the spelling and the capital letters.'
+    },
+    410: {
+      heading: 'This link has expired.',
+      message: 'Its owner set an end date and it has passed. The link no longer redirects.'
+    },
+    429: {
+      heading: 'Slow down for a moment.',
+      message: 'Too many links were created from your connection in a short time.'
+    },
+    400: {
+      heading: 'That request did not look right.',
+      message: 'Go back and check what you entered.'
+    },
+    500: {
+      heading: 'Something broke on our side.',
+      message: 'Nothing you did caused this. Try again in a minute.'
+    }
+  };
+  const fallback = copy[status] || copy[500];
+  const heading = locals.heading || fallback.heading;
+  const message = locals.message || fallback.message;
+  const retryAfter = status === 429 ? Math.max(0, Math.ceil(Number(locals.retryAfter) || 0)) : 0;
+%><%- include('partials/head', { title: String(status) + ' ' + heading, bodyClass: 'page-problem' }) %>
+<%- include('partials/header') %>
+
+<div class="wrap page">
+  <section class="problem" aria-labelledby="problem-title">
+    <p class="problem__status" aria-hidden="true"><%= status %></p>
+    <h1 id="problem-title" class="problem__title"><%= heading %></h1>
+    <p class="problem__text"><%= message %></p>
+
+    <% if (status === 429 && retryAfter > 0) { %>
+      <p class="problem__text">You can try again in <strong data-countdown="<%= retryAfter %>"><%= retryAfter %></strong> seconds.</p>
+    <% } %>
+
+    <div class="actions actions--dark">
+      <a class="btn btn--primary" href="/"<%= retryAfter > 0 ? ' data-after-countdown aria-disabled="true"' : '' %>>
+        <%= status === 429 ? 'Back to the form' : 'Shorten a link' %>
+      </a>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/footer') %>

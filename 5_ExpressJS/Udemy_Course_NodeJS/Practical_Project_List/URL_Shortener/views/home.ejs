@@ -1,0 +1,169 @@
+<%#
+  GET /  and  POST /shorten
+
+  Locals (all optional):
+    result      { code, shortUrl, targetUrl, expiresAt|null }   after a successful POST /shorten
+    error       string                                          readable message for a 400 / 409
+    errorField  'url' | 'alias' | 'expiresAt'                   which field the message belongs to;
+                                                                leave unset for a general error
+    values      { url, alias, expiresAt }                       re-fills the form after an error
+    host        string, e.g. 'localhost:3000'                   shown in front of the alias field
+
+  Form fields posted to /shorten:
+    url          the long URL
+    alias        optional custom code
+    expiresAt    optional, datetime-local string ('2026-12-01T14:30') in the visitor's time zone
+    tzOffset     minutes from Date#getTimezoneOffset(): UTC = local + tzOffset minutes.
+                 Use it to turn expiresAt into a real UTC DATETIME.
+%><%
+  const v = locals.values || {};
+  const err = locals.error || '';
+  const errField = locals.errorField || '';
+  const hostPrefix = locals.host ? locals.host + '/' : '';
+  const hasResult = !!locals.result;
+%><%- include('partials/head', { title: hasResult ? 'Your short link' : 'Shorten a link', bodyClass: 'page-home' }) %>
+<%- include('partials/header') %>
+
+<div class="wrap page">
+
+  <% if (hasResult) { %>
+    <h1 class="display">
+      <span>Done.</span>
+      <span>Short link ready.</span>
+    </h1>
+
+    <section class="result" aria-labelledby="result-title">
+      <h2 id="result-title" class="sr-only" tabindex="-1">Your short link</h2>
+
+      <%# The long URL is eaten away by CSS, then the short code gets marked. Once. %>
+      <p class="result__was" aria-hidden="true"><%= result.targetUrl %></p>
+
+      <p class="result__short">
+        <a href="<%= result.shortUrl %>" target="_blank" rel="noopener" data-short-link>
+          <%
+            const bare = result.shortUrl.replace(/^https?:\/\//, '');
+            const hostOnly = bare.slice(0, bare.length - result.code.length);
+          %><span class="result__host"><%= hostOnly %></span><span class="mark"><%= result.code %></span>
+        </a>
+      </p>
+
+      <div class="actions">
+        <button class="btn btn--light" type="button" data-copy="<%= result.shortUrl %>">
+          <span data-copy-label>Copy link</span>
+          <span class="sr-only" role="status" data-copy-status></span>
+        </button>
+        <a class="btn btn--outline-light" href="<%= result.shortUrl %>" target="_blank" rel="noopener">Open link</a>
+        <a class="btn btn--outline-light" href="/stats/<%= encodeURIComponent(result.code) %>">View stats</a>
+      </div>
+
+      <p class="result__meta">
+        Shortened from <%= result.targetUrl.length %> to <%= result.shortUrl.length %> characters.
+        <% if (result.expiresAt) { %>
+          Expires <%- include('partials/time', { value: result.expiresAt, format: 'datetime' }).trim() %>.
+        <% } else { %>
+          This link does not expire.
+        <% } %>
+      </p>
+    </section>
+  <% } else { %>
+    <h1 class="display">
+      <label for="url">
+        <span>Paste a long link.</span>
+        <span>Get a short one.</span>
+      </label>
+    </h1>
+  <% } %>
+
+  <form class="shorten" action="/shorten" method="post" novalidate data-shorten-form>
+    <%# novalidate on purpose: the server validates and answers with a readable 400. %>
+
+    <% if (err && !errField) { %>
+      <p class="alert" role="alert"><%= err %></p>
+    <% } %>
+
+    <div class="field field--url">
+      <% if (hasResult) { %>
+        <label class="field__label field__label--lg" for="url">Shorten another link</label>
+      <% } %>
+      <div class="url-row">
+        <input class="input input--xl" id="url" name="url" type="text" inputmode="url"
+               placeholder="https://example.com/a/very/long/address"
+               value="<%= v.url || '' %>" autocomplete="off" autocapitalize="none" spellcheck="false"
+               aria-describedby="url-foot<%= errField === 'url' ? ' url-error' : '' %>"
+               aria-invalid="<%= errField === 'url' %>" required>
+        <button class="btn btn--primary btn--xl" type="submit" data-submit>Shorten link</button>
+      </div>
+      <div class="field__foot" id="url-foot">
+        <% if (err && errField === 'url') { %>
+          <p class="field__error" id="url-error" role="alert"><%= err %></p>
+        <% } else { %>
+          <p class="hint">Only http and https links work.</p>
+        <% } %>
+        <p class="hint hint--count" data-url-count aria-hidden="true">0 / 2048</p>
+      </div>
+    </div>
+
+    <div class="options">
+      <div class="field">
+        <label class="field__label" for="alias">Custom alias <span class="optional">(optional)</span></label>
+        <div class="affix">
+          <span class="affix__pre" data-host><%= hostPrefix %></span>
+          <input class="input" id="alias" name="alias" type="text" placeholder="launch-day"
+                 value="<%= v.alias || '' %>" autocomplete="off" autocapitalize="none" spellcheck="false"
+                 maxlength="32"
+                 aria-describedby="alias-hint<%= errField === 'alias' ? ' alias-error' : '' %>"
+                 aria-invalid="<%= errField === 'alias' %>">
+        </div>
+        <% if (err && errField === 'alias') { %>
+          <p class="field__error" id="alias-error" role="alert"><%= err %></p>
+        <% } %>
+        <p class="hint" id="alias-hint">3 to 32 letters, numbers, hyphens or underscores. Leave empty for a random code.</p>
+      </div>
+
+      <fieldset class="field field--expiry">
+        <legend class="field__label">Expires <span class="optional">(optional)</span></legend>
+        <div class="chips" data-expiry-presets>
+          <label class="chip"><input type="radio" name="expiryPreset" value="never" checked><span>Never</span></label>
+          <label class="chip"><input type="radio" name="expiryPreset" value="1h"><span>1 hour</span></label>
+          <label class="chip"><input type="radio" name="expiryPreset" value="1d"><span>1 day</span></label>
+          <label class="chip"><input type="radio" name="expiryPreset" value="7d"><span>7 days</span></label>
+          <label class="chip"><input type="radio" name="expiryPreset" value="30d"><span>30 days</span></label>
+        </div>
+        <label class="sr-only" for="expiresAt">Or pick an expiry date and time</label>
+        <input class="input input--sans" id="expiresAt" name="expiresAt" type="datetime-local"
+               value="<%= v.expiresAt || '' %>"
+               aria-describedby="<%= errField === 'expiresAt' ? 'expires-error' : 'expires-hint' %>"
+               aria-invalid="<%= errField === 'expiresAt' %>">
+        <% if (err && errField === 'expiresAt') { %>
+          <p class="field__error" id="expires-error" role="alert"><%= err %></p>
+        <% } else { %>
+          <p class="hint" id="expires-hint">After this time the link shows an expired page.</p>
+        <% } %>
+      </fieldset>
+    </div>
+
+    <input type="hidden" name="tzOffset" value="0" data-tz-offset>
+  </form>
+
+  <section class="notes" aria-label="How links behave">
+    <div>
+      <h3>Every click is counted.</h3>
+      <p>Short links redirect with a 302, so browsers always come back to the server and the stats stay accurate.</p>
+    </div>
+    <div>
+      <h3>Pick your own alias.</h3>
+      <p>If the alias you want is already taken, you are told right away and nothing is created.</p>
+    </div>
+    <div>
+      <h3>Links can expire.</h3>
+      <p>After the expiry time, visitors see an expired page and their clicks are not recorded.</p>
+    </div>
+    <div>
+      <h3>Stats open to anyone with the code.</h3>
+      <p>There are no accounts yet, so anyone who knows a link's code can open its stats page.</p>
+    </div>
+  </section>
+
+</div>
+
+<%- include('partials/footer', { scripts: ['/js/home.js'] }) %>

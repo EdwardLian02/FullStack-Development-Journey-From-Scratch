@@ -1,0 +1,15 @@
+<%#
+  Closes <main>, <body> and <html>.
+  Props: scripts (array of script URLs, optional). Loaded in order, deferred.
+%></main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>A practice project built with Express, EJS and MySQL.</p>
+  </div>
+</footer>
+<script src="/js/app.js" defer></script>
+<% (locals.scripts || []).forEach(function (src) { %>
+<script src="<%= src %>" defer></script>
+<% }) %>
+</body>
+</html>

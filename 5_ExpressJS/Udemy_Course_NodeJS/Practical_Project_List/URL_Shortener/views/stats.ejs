@@ -1,0 +1,177 @@
+<%#
+  GET /stats/:code
+
+  Locals:
+    link         { code, shortUrl, targetUrl, clickCount, expiresAt|null, createdAt }
+    clicksByDay  [{ day: 'YYYY-MM-DD', count: 3 }, ...]   only days that have clicks, from
+                                                          SELECT DATE(clickedAt) AS day, COUNT(*) AS count ... GROUP BY day
+                                                          (the browser fills the empty days with zeros)
+    referrers    [{ referrer: 'news.ycombinator.com' | null, count: 12 }, ...]   top N, highest first;
+                                                          null means direct or unknown
+%><%
+  const days = locals.clicksByDay || [];
+  const refs = locals.referrers || [];
+  const total = Number(link.clickCount) || 0;
+  const expired = !!link.expiresAt && new Date(link.expiresAt) <= new Date();
+  const bare = link.shortUrl.replace(/^https?:\/\//, '');
+  const hostOnly = bare.slice(0, bare.length - link.code.length);
+  const refTotal = refs.reduce(function (sum, r) { return sum + (Number(r.count) || 0); }, 0) || 1;
+  // Series data for the chart. "<" is escaped so the JSON can never close the script tag.
+  const chartJson = JSON.stringify(days.map(function (d) {
+    return { day: String(d.day).slice(0, 10), count: Number(d.count) || 0 };
+  })).replace(/</g, '\\u003c');
+%><%- include('partials/head', { title: 'Stats for ' + link.code, bodyClass: 'page-stats' }) %>
+<%- include('partials/header') %>
+
+<div class="wrap page">
+
+  <p class="crumb"><a href="/">Shorten another link</a></p>
+
+  <header class="stat-head">
+    <h1 class="shortcode<%= link.code.length > 10 ? ' shortcode--long' : '' %>">
+      <span class="shortcode__host"><%= hostOnly %></span><span class="mark mark--still"><%= link.code %></span>
+    </h1>
+    <div class="actions actions--dark">
+      <button class="btn btn--primary" type="button" data-copy="<%= link.shortUrl %>">
+        <span data-copy-label>Copy link</span>
+        <span class="sr-only" role="status" data-copy-status></span>
+      </button>
+      <a class="btn" href="<%= link.shortUrl %>" target="_blank" rel="noopener">Open link</a>
+    </div>
+  </header>
+
+  <% if (total > 0 || days.length > 0) { %>
+    <p class="total" aria-label="<%= total %> total <%= total === 1 ? 'click' : 'clicks' %>">
+      <strong><%= total.toLocaleString('en-US') %></strong>
+      <span><%= total === 1 ? 'click' : 'clicks' %></span>
+    </p>
+  <% } %>
+
+  <dl class="facts">
+    <div class="facts__wide">
+      <dt>Sends visitors to</dt>
+      <dd><a class="facts__target" href="<%= link.targetUrl %>" target="_blank" rel="noopener noreferrer" title="<%= link.targetUrl %>"><%= link.targetUrl %></a></dd>
+    </div>
+    <div>
+      <dt>Created</dt>
+      <dd><%- include('partials/time', { value: link.createdAt, format: 'datetime' }) %></dd>
+    </div>
+    <div>
+      <dt>Expires</dt>
+      <dd>
+        <% if (link.expiresAt) { %>
+          <%- include('partials/time', { value: link.expiresAt, format: 'datetime' }) %>
+        <% } else { %>
+          Never
+        <% } %>
+      </dd>
+    </div>
+    <div>
+      <dt>Status</dt>
+      <dd>
+        <% if (expired) { %>
+          <span class="status status--expired">Expired</span>
+        <% } else { %>
+          <span class="status status--live">Live</span>
+        <% } %>
+      </dd>
+    </div>
+  </dl>
+
+  <% if (total === 0 && days.length === 0) { %>
+
+    <section class="empty" aria-labelledby="empty-title">
+      <h2 id="empty-title">No clicks yet.</h2>
+      <p>Share <span class="mono"><%= link.shortUrl %></span> and the first visit will show up here.</p>
+    </section>
+
+  <% } else { %>
+
+    <section class="block" aria-labelledby="daily-title" data-chart-section>
+      <h2 id="daily-title">Clicks per day</h2>
+      <p class="hint" id="chart-summary">Last 30 days.</p>
+
+      <div class="chart" data-chart-box>
+        <canvas id="daily-chart" role="img" aria-label="Bar chart of clicks per day for the last 30 days. The same numbers are in the table below."></canvas>
+      </div>
+      <p class="hint chart-fallback" data-chart-fallback hidden>The chart could not load. The daily counts are in the table below.</p>
+
+      <details class="data-table" data-daily-table>
+        <summary>Show daily counts as a table</summary>
+        <table class="table">
+          <thead>
+            <tr><th scope="col">Day</th><th scope="col" class="num">Clicks</th></tr>
+          </thead>
+          <tbody>
+            <% days.slice().reverse().forEach(function (d) { %>
+              <tr>
+                <td><%= String(d.day).slice(0, 10) %></td>
+                <td class="num"><%= Number(d.count) || 0 %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </details>
+
+      <script type="application/json" id="clicks-data"><%- chartJson %></script>
+    </section>
+
+    <section class="block" aria-labelledby="ref-title">
+      <h2 id="ref-title">Top referrers</h2>
+      <% if (refs.length === 0) { %>
+        <p class="hint">No referrer information was recorded for these clicks.</p>
+      <% } else { %>
+        <table class="table table--refs">
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col" class="num">Clicks</th>
+              <th scope="col" class="share-col"><span class="sr-only">Share of all clicks</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% refs.forEach(function (r) {
+                 const n = Number(r.count) || 0;
+                 const pct = Math.round((n / refTotal) * 100);
+            %>
+              <tr>
+                <td class="source"><%= r.referrer ? r.referrer : 'Direct or unknown' %></td>
+                <td class="num"><%= n.toLocaleString('en-US') %></td>
+                <td class="share-col">
+                  <div class="share" title="<%= pct %>% of clicks">
+                    <span class="share__track"><span class="share__bar" style="--w: <%= pct %>%"></span></span>
+                    <span class="share__pct"><%= pct %>%</span>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </section>
+
+  <% } %>
+
+  <section class="danger" aria-labelledby="danger-title">
+    <div>
+      <h2 id="danger-title">Delete this link</h2>
+      <p class="hint">The short link stops working and its click history is removed.</p>
+    </div>
+    <form action="/links/<%= encodeURIComponent(link.code) %>/delete" method="post" data-delete-form
+          data-code="<%= link.code %>" data-clicks="<%= total %>">
+      <button class="btn btn--danger" type="submit">Delete link</button>
+    </form>
+  </section>
+
+</div>
+
+<dialog class="dialog" id="delete-dialog" aria-labelledby="dialog-title">
+  <h2 id="dialog-title">Delete <span class="mono" data-dialog-code></span>?</h2>
+  <p data-dialog-body>The short link stops working and its click records are removed. This cannot be undone.</p>
+  <div class="dialog__actions">
+    <button class="btn" type="button" data-dialog-cancel>Keep link</button>
+    <button class="btn btn--danger-solid" type="button" data-dialog-confirm>Delete link</button>
+  </div>
+</dialog>
+
+<%- include('partials/footer', { scripts: ['https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js', '/js/stats.js'] }) %>

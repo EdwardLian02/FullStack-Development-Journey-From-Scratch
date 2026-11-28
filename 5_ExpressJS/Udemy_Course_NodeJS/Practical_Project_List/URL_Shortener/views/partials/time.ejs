@@ -1,0 +1,9 @@
+<%#
+  A <time> element. /js/app.js rewrites its text into the viewer's local time zone.
+  The server-rendered text is UTC, so it is still correct without JavaScript.
+  Props: value (Date or date string), format ('date' | 'datetime')
+%><%
+  const d = new Date(value);
+  const iso = d.toISOString();
+  const text = format === 'date' ? iso.slice(0, 10) : iso.slice(0, 16).replace('T', ' ') + ' UTC';
+%><time datetime="<%= iso %>" data-format="<%= format %>"><%= text %></time>

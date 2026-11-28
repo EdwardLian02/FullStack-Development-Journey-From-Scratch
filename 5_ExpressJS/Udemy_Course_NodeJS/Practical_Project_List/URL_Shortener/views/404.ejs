@@ -1,0 +1,31 @@
+<%#
+  Catch-all for any address that matches no route (controllers/404_controller.js).
+  Not the same as an unknown short code: that one is views/error.ejs with status 404.
+
+  Locals (all optional):
+    pageTitle      string   used for the browser tab title
+    requestedPath  string   the address that was not found, e.g. req.originalUrl. Shown back to the visitor.
+%><%
+  const requested = locals.requestedPath || '';
+%><%- include('partials/head', { title: locals.pageTitle || 'Page not found', bodyClass: 'page-problem' }) %>
+<%- include('partials/header') %>
+
+<div class="wrap page">
+  <section class="problem" aria-labelledby="problem-title">
+    <p class="problem__status" aria-hidden="true">404</p>
+    <h1 id="problem-title" class="problem__title">There is no page at this address.</h1>
+
+    <% if (requested) { %>
+      <p class="problem__path"><span class="sr-only">You opened </span><%= requested %></p>
+    <% } %>
+
+    <p class="problem__text">Check the spelling. If you were following a short link, remember that codes are case-sensitive.</p>
+    <p class="problem__text">To see how a link is doing, type its code in the box at the top of the page.</p>
+
+    <div class="actions actions--dark">
+      <a class="btn btn--primary" href="/">Shorten a link</a>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/footer') %>

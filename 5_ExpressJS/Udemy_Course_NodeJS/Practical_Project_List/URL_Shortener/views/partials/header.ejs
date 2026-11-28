@@ -1,0 +1,17 @@
+<%# Site header + opens <main id="main">. Closed by partials/footer.ejs. %>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="wordmark" href="/" aria-label="cut, home">cut<span aria-hidden="true">.</span></a>
+
+    <%# Handled by /js/app.js: sends the visitor to /stats/<code>. %>
+    <form class="lookup" data-lookup role="search" aria-label="Find link stats">
+      <label class="sr-only" for="lookup-code">Link code</label>
+      <input id="lookup-code" class="lookup__input" type="text" name="code"
+             placeholder="Find stats by code" autocomplete="off" autocapitalize="none"
+             spellcheck="false" maxlength="32" required>
+      <button class="lookup__btn" type="submit">Open stats</button>
+    </form>
+  </div>
+</header>
+<main id="main">
