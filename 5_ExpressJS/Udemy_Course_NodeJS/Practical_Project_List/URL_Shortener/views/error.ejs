@@ -7,6 +7,7 @@
     heading      string     overrides the default heading for this status (optional)
     message      string     overrides the default explanation (optional)
     retryAfter   number     seconds, 429 only: shows a live countdown that matches the Retry-After header
+                             (DUMMY DATA: defaults to 30 seconds when not passed)
 %><%
   const status = Number(locals.status) || 404;
   const code = locals.code || '';
@@ -37,7 +38,9 @@
   const fallback = copy[status] || copy[500];
   const heading = locals.heading || fallback.heading;
   const message = locals.message || fallback.message;
-  const retryAfter = status === 429 ? Math.max(0, Math.ceil(Number(locals.retryAfter) || 0)) : 0;
+  const retryAfter = status === 429
+    ? Math.max(0, Math.ceil(locals.retryAfter === undefined ? 30 : Number(locals.retryAfter) || 0))
+    : 0;
 %><%- include('partials/head', { title: String(status) + ' ' + heading, bodyClass: 'page-problem' }) %>
 <%- include('partials/header') %>
 

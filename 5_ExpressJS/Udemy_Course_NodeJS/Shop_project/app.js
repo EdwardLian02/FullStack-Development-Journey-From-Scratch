@@ -22,7 +22,10 @@ const app = express();
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')))
+
+
 app.use((req,res, next)=>{
+    //setting up default user _> user 1
     User.findByPk(1, {})
         .then((user) => {
             req.user = user;
@@ -50,6 +53,7 @@ app.use(getPageNotFoundPage)
 app.use(handleError) // must be registered last, after every route and the 404 handler
 
 
+//Table Relationship
 Product.belongsTo(User, {constraints: true, onDelete: 'CASCADE'});
 User.hasMany(Product)
 

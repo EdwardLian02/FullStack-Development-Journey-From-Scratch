@@ -15,12 +15,30 @@
     expiresAt    optional, datetime-local string ('2026-12-01T14:30') in the visitor's time zone
     tzOffset     minutes from Date#getTimezoneOffset(): UTC = local + tzOffset minutes.
                  Use it to turn expiresAt into a real UTC DATETIME.
+
+  DUMMY DATA: the plain form needs no locals. To see the other states before any logic exists,
+  pass `dummy` (only used when the real local is missing; delete the dummy block when done):
+    dummy        'result' | 'error' | 'alias-taken'
+                 result: the success block, error: an invalid-URL message, alias-taken: the 409 message
 %><%
-  const v = locals.values || {};
-  const err = locals.error || '';
-  const errField = locals.errorField || '';
+  // ---- DUMMY DATA (starts) ----
+  const demo = locals.dummy || '';
+  const dummyResult = {
+    code: 'aB3x9',
+    shortUrl: 'http://localhost:3000/aB3x9',
+    targetUrl: 'https://www.example-news-site.com/2026/11/28/science/the-surprisingly-long-story-of-how-a-very-long-address-got-short?utm_source=newsletter',
+    expiresAt: new Date(Date.now() + 7 * 86400000)
+  };
+  // ---- DUMMY DATA (ends) ----
+
+  const result = locals.result || (demo === 'result' ? dummyResult : null);
+  const v = locals.values || (demo === 'error' ? { url: 'javascript:alert(1)' } : demo === 'alias-taken' ? { url: dummyResult.targetUrl, alias: 'launch-day' } : {});
+  const err = locals.error
+    || (demo === 'error' ? 'That does not look like a web address. Links must start with http:// or https://.' : '')
+    || (demo === 'alias-taken' ? 'The alias “launch-day” is already taken. Pick another one.' : '');
+  const errField = locals.errorField || (demo === 'error' ? 'url' : demo === 'alias-taken' ? 'alias' : '');
   const hostPrefix = locals.host ? locals.host + '/' : '';
-  const hasResult = !!locals.result;
+  const hasResult = !!result;
 %><%- include('partials/head', { title: hasResult ? 'Your short link' : 'Shorten a link', bodyClass: 'page-home' }) %>
 <%- include('partials/header') %>
 

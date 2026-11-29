@@ -8,9 +8,39 @@
                                                           (the browser fills the empty days with zeros)
     referrers    [{ referrer: 'news.ycombinator.com' | null, count: 12 }, ...]   top N, highest first;
                                                           null means direct or unknown
+
+  DUMMY DATA: with no `link` passed, this page shows made-up numbers so you can route to it
+  before any logic exists. Pass real `link`, `clicksByDay` and `referrers` and the dummy block
+  below is ignored; delete it once the controller is done.
+    dummy        'empty' | 'expired'   optional, only without `link`: shows the "no clicks yet" or the expired state
 %><%
-  const days = locals.clicksByDay || [];
-  const refs = locals.referrers || [];
+  // ---- DUMMY DATA (starts) ----
+  const demo = locals.dummy || '';
+  const DAY_MS = 86400000;
+  const dayKey = function (n) { return new Date(Date.now() - n * DAY_MS).toISOString().slice(0, 10); };
+  const dummyDays = demo === 'empty' ? [] : [[19, 3], [18, 9], [17, 14], [14, 6], [12, 41], [11, 33], [10, 18], [7, 7], [5, 12], [4, 22], [2, 13], [0, 9]]
+    .map(function (p) { return { day: dayKey(p[0]), count: p[1] }; });
+  const dummyLink = {
+    code: 'aB3x9',
+    shortUrl: 'http://localhost:3000/aB3x9',
+    targetUrl: 'https://www.example-news-site.com/2026/11/28/science/the-surprisingly-long-story-of-how-a-very-long-address-got-short?utm_source=newsletter&utm_medium=email',
+    clickCount: demo === 'empty' ? 0 : 187,
+    expiresAt: demo === 'expired' ? new Date(Date.now() - DAY_MS) : (demo === 'empty' ? null : new Date(Date.now() + 12 * DAY_MS)),
+    createdAt: new Date(Date.now() - 20 * DAY_MS)
+  };
+  const dummyReferrers = demo === 'empty' ? [] : [
+    { referrer: null, count: 74 },
+    { referrer: 'news.ycombinator.com', count: 51 },
+    { referrer: 't.co', count: 32 },
+    { referrer: 'www.reddit.com', count: 19 },
+    { referrer: 'mail.google.com', count: 11 }
+  ];
+  const useDummy = !locals.link;
+  // ---- DUMMY DATA (ends) ----
+
+  const link = useDummy ? dummyLink : locals.link;
+  const days = locals.clicksByDay || (useDummy ? dummyDays : []);
+  const refs = locals.referrers || (useDummy ? dummyReferrers : []);
   const total = Number(link.clickCount) || 0;
   const expired = !!link.expiresAt && new Date(link.expiresAt) <= new Date();
   const bare = link.shortUrl.replace(/^https?:\/\//, '');
