@@ -4,7 +4,7 @@
 
 A URL shortener with analytics, built with Node.js, Express and EJS. Paste an address, get something like `yourapp.com/aB3x9`, and open its stats page to see clicks per day and where visitors came from.
 
-> **Status: work in progress.** The interface is finished and every page renders with dummy data. The backend (database, redirects, click tracking) is the next step. See [Where the project is today](#where-the-project-is-today).
+> **Status: work in progress (core loop works).** You can shorten a URL, follow the short link (a click is recorded), and open the stats page with real data. Still to come: input validation, custom aliases, delete, rate limiting. See [Where the project is today](#where-the-project-is-today).
 
 ---
 
@@ -48,29 +48,35 @@ The full reasoning, requirements and acceptance criteria are in [PRD.md](PRD.md)
 
 | Feature | Status |
 |---|---|
-| Home page with the shorten form, URL counter, custom alias and expiry presets | UI done |
-| Result block with copy button | UI done |
-| Stats page: total clicks, clicks-per-day chart, top referrers, empty state, delete with confirmation | UI done |
-| Dedicated pages for unknown routes (404), unknown links (404), expired links (410), rate limiting (429) | UI done |
-| Creating links, generating codes, validation | Planned |
-| `GET /:code` redirect and click logging | Planned |
-| Rate limiting and abuse protection | Planned |
-| Database (MySQL with Sequelize) | Planned |
+| Home page with the shorten form, URL counter, custom alias and expiry presets | Done (UI); alias is not saved yet |
+| Result block with copy button | Done |
+| Database: MySQL with Sequelize, `Link` and `Click` models | Done |
+| Creating links with a random base62 code (retry on collision) and optional expiry | Done |
+| `GET /:code` redirect (302), click counter and click log | Done |
+| Stats page with real data: total clicks, clicks per day (last 30 days), top 5 referrers | Done |
+| Dedicated pages for unknown routes (404), unknown links (404), expired links (410) | Done |
+| URL validation (`http`/`https` only, max 2048 characters, never the app's own host) | Planned |
+| Custom alias (3-32 characters) and the 409 "alias taken" error | Planned |
+| Delete a link (`POST /links/:code/delete`) | UI done, route planned |
+| Rate limiting and abuse protection (429 page) | UI done, logic planned |
 | Accounts, so only the owner sees their links | Optional, last |
 
 ## The life of a link
 
-1. **Creation.** The creator pastes a URL and optionally adds an alias and an expiry. The server validates it (only `http` and `https`, at most 2048 characters, never the app's own host), picks a random base62 code, retrying on a collision, and saves it.
-2. **A visit.** Someone opens `/aB3x9`. The server looks up the code, checks the expiry, answers with a **302 redirect**, and only then records the click: time, referrer and user agent. If that write fails, the redirect has already happened.
+1. **Creation.** The creator pastes a URL and optionally adds an expiry (and, once built, an alias). The server picks a random 7-character base62 code, retrying on a collision, and saves it. *Validation (only `http` and `https`, at most 2048 characters, never the app's own host) is planned but not written yet.*
+2. **A visit.** Someone opens `/aB3x9`. The server looks up the code and checks the expiry. Then, in one database transaction, it adds 1 to the link's `clickCount` and inserts a click row (time, referrer host, user agent). Finally it answers with a **302 redirect**. If the tracking write fails, the error is logged and the visitor is still redirected.
 3. **The aftermath.** The creator opens `/stats/aB3x9` and sees the total, one bar per day for the last 30 days, and the referrers ranked by clicks.
 4. **The edge cases.** An unknown code gets a 404 page. An expired one gets a 410 page and logs no click.
 
 ## Decisions worth knowing about
 
 - **302, not 301.** Browsers cache a 301 and skip the server on repeat visits, so those clicks would never be counted. A 302 keeps every click reaching the server.
-- **Respond first, log after.** The redirect does not wait for the click insert. Redirect speed stays independent of how fast the database writes.
+- **A failed click write never breaks the redirect.** Tracking is wrapped in its own `try/catch`; the error is logged and the visitor still lands on the destination. *Today the redirect still waits for the transaction to finish. The original goal, responding first and logging after, is a possible next step.*
+- **Counter and log change together.** `clickCount` and the click row are written in one Sequelize transaction, so the total on the link can never drift from the rows behind the chart.
 - **Random codes, not sequential ones.** `aB3x9` cannot be guessed from `aB3x8`, and the retry loop on collisions is a useful thing to have written once.
-- **A hand-written rate limiter** (an in-memory fixed window of about 20 lines) before reaching for a library, so the middleware is understood and not just installed.
+- **Case-sensitive codes.** The `links` table uses the `utf8mb4_bin` collation, so `aB3x9` and `ab3x9` are different links.
+- **Referrers are stored as a host only** (`news.ycombinator.com`, not the full URL). A missing or unparseable header is stored as `NULL` and shown as "Direct or unknown".
+- **A hand-written rate limiter** (an in-memory fixed window of about 20 lines) before reaching for a library, so the middleware is understood and not just installed. *Planned.*
 - **No raw IP addresses are stored.** If an IP signal is ever needed, it will be a salted hash.
 
 ## Tech stack
@@ -79,7 +85,7 @@ The full reasoning, requirements and acceptance criteria are in [PRD.md](PRD.md)
 |---|---|
 | Runtime and server | Node.js, Express 5 |
 | Views | EJS, server-rendered, no front-end framework |
-| Database | MySQL with Sequelize 6 (planned; `sequelize` is installed, the driver and models are not yet) |
+| Database | MySQL (`mysql2` driver) with Sequelize 6; tables are created by `sequelize.sync()` on startup |
 | Chart | Chart.js 4, loaded from a CDN on the stats page |
 | Fonts | Archivo and Martian Mono from Google Fonts |
 | Dev tooling | nodemon |
@@ -88,32 +94,54 @@ The full reasoning, requirements and acceptance criteria are in [PRD.md](PRD.md)
 
 **Done**
 - All pages, their styles and their scripts (`views/`, `public/`)
-- The routing skeleton: `/`, `/error`, `/stats/:code` and the catch-all 404
-- Dummy data inside the views, so you can route to any page before writing logic
+- MySQL connection and the `Link` / `Click` models with their relation (`Link.hasMany(Click)`, cascade on delete)
+- `POST /shorten`: random unique code with collision retry, optional expiry (converted from the browser's time zone)
+- `GET /:code`: lookup, 404 for unknown, 410 for expired, transactional click tracking, 302 redirect
+- `GET /stats/:code`: real totals, a per-day `GROUP BY DATE(clickedAt)` query for the chart, top 5 referrers
 
 **Next**
-1. Set up the `Link` and `Click` models and the MySQL connection (`models/` is empty for now)
-2. `POST /shorten`: validation, code generation, saving
-3. `GET /:code`: lookup, expiry check, redirect, click logging
-4. Feed real data into the stats page, then remove the dummy data blocks
+1. URL validation on `POST /shorten`: `http`/`https` only, 2048 characters at most, reject the app's own host (400)
+2. Custom alias with the 409 "alias taken" error
+3. `POST /links/:code/delete` (the stats page already has the button and the confirmation)
+4. Rate limiting middleware (429 with `Retry-After`)
+5. Remove the dummy data blocks from the views now that controllers pass real data
+
+**Known rough edges**
+- `util/generate_code.js` rethrows the wrong thing on a non-collision error (`!error instanceof ...` and `err` is undefined), so unexpected database errors are swallowed and retried.
+- `controllers/error_controller.js` renders a `500` view that does not exist yet; `views/error.ejs` already supports status 500.
+- The redirect waits for the click transaction (see [Decisions](#decisions-worth-knowing-about)).
+- The database credentials are hardcoded in `util/database.js`.
 
 ## Getting started
 
-```bash
-npm install
-npm start          # runs nodemon app.js
-```
+**Requirements:** Node.js and a running MySQL server.
 
-Then open <http://localhost:3000>. Pages you can visit right now:
+1. Create the database (the tables are created automatically on first start):
+
+   ```sql
+   CREATE DATABASE url_shortener_db CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+   ```
+
+2. The connection settings are in [util/database.js](util/database.js): database `url_shortener_db`, user `root`, host `localhost`. Change the password there to match your MySQL setup.
+
+3. Install and run:
+
+   ```bash
+   npm install
+   npm start          # runs nodemon app.js
+   ```
+
+The server only starts if it can connect to and sync with the database. Then open <http://localhost:3000>. Pages you can visit:
 
 | URL | Shows |
 |---|---|
 | `/` | The shorten form |
-| `/stats/aB3x9` | A stats page filled with dummy numbers (any code works for now) |
+| `/stats/:code` | The stats page for a real link |
+| `/:code` | Redirects to the destination (302), or an error page for an unknown (404) or expired (410) link |
 | `/error` | The error page |
 | anything else | The 404 page |
 
-**Previewing other states.** The views fall back to dummy data when a controller passes nothing, and a `dummy` value switches states. For example, in a controller:
+**Previewing other states.** The views still fall back to dummy data when a controller passes nothing, and a `dummy` value switches states. For example, in a controller:
 
 ```js
 res.render('home',  { dummy: 'result' });        // success block, or 'error' / 'alias-taken'
@@ -121,19 +149,25 @@ res.render('stats', { dummy: 'empty' });         // "no clicks yet", or 'expired
 res.render('error', { status: 429 });            // rate-limit page with a countdown
 ```
 
-The dummy blocks sit between `DUMMY DATA (starts)` and `(ends)` comments in [views/home.ejs](views/home.ejs) and [views/stats.ejs](views/stats.ejs). Delete them once the controllers pass real data.
+The dummy blocks sit between `DUMMY DATA (starts)` and `(ends)` comments in [views/home.ejs](views/home.ejs) and [views/stats.ejs](views/stats.ejs). They are scheduled for removal.
 
 ## Project structure
 
 ```
 URL_Shortener/
-├── app.js                  # Express setup, middleware order, listen
+├── app.js                  # Express setup, middleware order, model relation, db sync, listen
 ├── routes/
-│   └── rhome.js            # /, /error, /stats/:code
+│   └── rhome.js            # /, /shorten, /error, /stats/:code, /:code
 ├── controllers/
-│   ├── home_controller.js  # home, error and stats pages
-│   └── 404_controller.js   # catch-all for unknown routes
-├── models/                 # Sequelize models (empty for now)
+│   ├── home_controller.js  # home, shorten, stats, redirect + click tracking
+│   ├── 404_controller.js   # catch-all for unknown routes
+│   └── error_controller.js # error-handling middleware
+├── models/
+│   ├── link.js             # code (unique), targetUrl, clickCount, expiresAt
+│   └── click.js            # linkId, clickedAt, referrer, userAgent
+├── util/
+│   ├── database.js         # Sequelize connection to MySQL
+│   └── generate_code.js    # random base62 code, create-with-retry
 ├── views/
 │   ├── home.ejs            # form, result block, form errors
 │   ├── stats.ejs           # totals, chart, referrers, delete
@@ -146,24 +180,24 @@ URL_Shortener/
 └── PRD.md                  # requirements, data model, decisions
 ```
 
-## Planned routes
+## Routes
 
-Fixed routes must be registered before the catch-all `GET /:code`, or it swallows them.
+Fixed routes must be registered before the catch-all `GET /:code`, or it swallows them (see [routes/rhome.js](routes/rhome.js)).
 
-| Method and path | Behavior | Status codes |
-|---|---|---|
-| `GET /` | Home page with the form | 200 |
-| `POST /shorten` | Validate, create the link, show the result | 201, 400, 409, 429 |
-| `GET /stats/:code` | Analytics page | 200, 404 |
-| `POST /links/:code/delete` | Delete a link and its clicks | 302, 404 |
-| `GET /:code` | Look up, check expiry, redirect, log the click | 302, 404, 410 |
+| Method and path | Behavior | Status codes | Status |
+|---|---|---|---|
+| `GET /` | Home page with the form | 200 | Done |
+| `POST /shorten` | Create the link, show the result | 201, 400 (bad expiry) | Done; validation, 409 and 429 planned |
+| `GET /stats/:code` | Analytics page | 200, 404 | Done |
+| `GET /:code` | Look up, check expiry, log the click, redirect | 302, 404, 410 | Done |
+| `POST /links/:code/delete` | Delete a link and its clicks | 302, 404 | Planned |
 
-## Data model (planned)
+## Data model
 
-- **links**: `id`, `code` (unique index, case-sensitive), `targetUrl`, `clickCount`, `expiresAt`, `createdAt`, `updatedAt`
-- **clicks**: `id`, `linkId` (index on `linkId, clickedAt`), `clickedAt`, `referrer`, `userAgent`
+- **links**: `id`, `code` (`VARCHAR(32)`, unique index, case-sensitive), `targetUrl` (`VARCHAR(2048)`), `clickCount`, `expiresAt` (nullable), `createdAt`, `updatedAt`
+- **clicks**: `id` (`BIGINT`), `linkId` (index on `linkId, clickedAt`), `clickedAt`, `referrer` (host only, nullable), `userAgent` (nullable). No `createdAt`/`updatedAt`; `clickedAt` is the timestamp.
 
-A `Link` has many `Click`s. See [PRD.md](PRD.md#5-data-model-sequelize-mysql) for column types and notes.
+A `Link` has many `Click`s, and deleting a link cascades to its clicks. See [PRD.md](PRD.md#5-data-model-sequelize-mysql) for the original design notes.
 
 ## Design notes
 
@@ -175,8 +209,8 @@ The pages work at phone width, keep visible keyboard focus, and the delete butto
 
 | Milestone | Scope |
 |---|---|
-| M1 | Shorten a URL, redirect, count clicks, validate input |
-| M2 | Click log, stats page and chart, custom alias, expiring links |
+| M1 | Shorten a URL, redirect, count clicks, validate input (all but validation done) |
+| M2 | Click log, stats page and chart, custom alias, expiring links (all but the alias done) |
 | M3 | Rate limiting, abuse protection, public deployment |
 | M4 (optional) | Accounts and per-user dashboards |
 
